@@ -209,7 +209,11 @@ async function openInvite() {
   $('gate').replaceChildren(h('h2', {}, 'กำลังเปิดลิงก์เชิญ'));
   let who;
   try { who = await join(); }
-  catch (e) { return e.status === 410 ? say('ลิงก์เชิญใช้ไม่ได้แล้ว', dead) : say('เปิดลิงก์เชิญไม่ได้', trouble(e)); }
+  catch (e) {
+    if (e.status !== 410) return say('เปิดลิงก์เชิญไม่ได้', trouble(e));
+    if (loggedIn() && session.viewer) return leaveInvite();      // ลิงก์ใช้ไปแล้ว แต่เครื่องนี้ล็อกอินอยู่: เข้าหน้าเว็บเลย
+    return say('ลิงก์เชิญใช้ไม่ได้แล้ว', dead);
+  }
   const email = h('input', { type: 'email', id: 'email', autocomplete: 'username', value: who.email, readonly: true });
   const password = h('input', { type: 'password', id: 'password', autocomplete: 'new-password', required: true, minlength: 8 });
   const show = h('input', { type: 'checkbox', onchange: () => { password.type = show.checked ? 'text' : 'password'; } });
