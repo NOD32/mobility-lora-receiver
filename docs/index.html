@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src https://pdhbqxnwdagnsuqoafsx.supabase.co; form-action 'none'; base-uri 'none'">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b3a47">
+<title>หัววัดอากาศกระบี่</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/anuphan-thai.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app.css">
+<script type="module" src="dashboard.js"></script>
+</head>
+<body>
+<header><h1>หัววัดอากาศกระบี่</h1><nav id="nav" aria-label="หน้า"></nav></header>
+<section id="gate" class="gate" hidden></section>
+<main id="main" hidden>
+  <section id="station" class="station">
+    <div id="verdict" class="verdict" role="status"></div>
+    <ol id="chain" class="chain" aria-label="เส้นทางข้อมูลจากเซนเซอร์ถึงเว็บ"></ol>
+  </section>
+  <section id="values" class="values" aria-label="ค่าล่าสุด"></section>
+  <section class="past">
+    <h2>ย้อนหลัง</h2>
+    <div id="ranges" class="pick" role="radiogroup" aria-label="ช่วงเวลา"></div>
+    <p id="how" class="how"></p>
+    <div id="charts" class="charts"></div>
+  </section>
+  <section class="kit">
+    <h2>สถานะอุปกรณ์</h2>
+    <div id="devices" class="devices"></div>
+  </section>
+</main>
+<footer><p>บอร์ดส่งข้อมูลทุก 5 นาที เวลาทั้งหมดเป็นเวลาไทย (UTC+7)</p><p>ยังไม่ยืนยัน หมายถึงหน่วยหรือชนิดของค่านั้นยังไม่ได้ตรวจกับเซนเซอร์จริง</p></footer>
+<noscript>หน้านี้ต้องเปิดใช้ JavaScript</noscript>
+</body>
+</html>
