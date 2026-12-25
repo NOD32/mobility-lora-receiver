@@ -215,6 +215,7 @@ async function openInvite() {
   const show = h('input', { type: 'checkbox', onchange: () => { password.type = show.checked ? 'text' : 'password'; } });
   const error = h('p', { class: 'error', role: 'alert' }), button = h('button', { class: 'main' }, 'ตั้งรหัสผ่านและดูข้อมูล');
   $('gate').replaceChildren(h('h2', {}, 'ตั้งรหัสผ่านเพื่อดูข้อมูล'),
+    h('p', {}, 'คิดรหัสผ่านใหม่แล้วพิมพ์ในหน้านี้ได้เลย ไม่ต้องรออีเมล'),
     h('form', { onsubmit: async e => {
       e.preventDefault();
       button.disabled = true;
