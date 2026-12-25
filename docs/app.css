@@ -123,7 +123,7 @@ thead th { position: sticky; top: 0; z-index: 2; background: var(--soft); font-w
 /* log */
 .logpage { padding-top: 24px; }
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 12px; } .tools .pick { margin: 0; }
-input[type=date], input[type=email], input[type=password], select { padding: 8px 10px; border: 1px solid var(--dim); border-radius: 4px; background: var(--bg); color: var(--ink); font: inherit; }
+input[type=date], input[type=email], input[type=password], input[type=text], select { padding: 8px 10px; border: 1px solid var(--dim); border-radius: 4px; background: var(--bg); color: var(--ink); font: inherit; }
 button.main, #more { padding: 9px 18px; border: 1px solid var(--act); border-radius: 4px; background: var(--act); color: var(--act-ink); font: inherit; font-weight: 600; cursor: pointer; }
 #more { display: block; margin: 14px 0; background: none; color: var(--act); } button:disabled { opacity: .5; cursor: wait; }
 #status { min-height: 1.55em; margin-top: 10px; color: var(--dim); } .error, #status.error { color: var(--bad-ink); }
@@ -132,7 +132,7 @@ button.main, #more { padding: 9px 18px; border: 1px solid var(--act); border-rad
 .log .day th, .log .gap th { text-align: left; background: var(--soft); font-weight: 600; } .log .gap th { background: var(--bg); color: var(--warn-ink); font-weight: 500; } .log [colspan] span { position: sticky; left: 10px; }
 
 /* ล็อกอิน ข้อมูลจำลอง ท้ายหน้า */
-.gate { padding-block: 40px; } .gate form { display: grid; max-width: 340px; gap: 6px; margin: 18px 0; } .gate label { margin-top: 8px; font-weight: 500; } .gate button { margin-top: 12px; } .gate p { max-width: 60ch; margin-top: 8px; color: var(--dim); } .gate p.error { color: var(--bad-ink); }
+.gate { padding-block: 40px; } .gate form { display: grid; max-width: 340px; gap: 6px; margin: 18px 0; } .gate label { margin-top: 8px; font-weight: 500; } .gate button { margin-top: 12px; } .gate p { max-width: 60ch; margin-top: 8px; color: var(--dim); } .gate p.error { color: var(--bad-ink); } .gate .check { display: flex; align-items: center; gap: 8px; font-weight: 400; } .gate input[readonly] { color: var(--dim); background: var(--soft); }
 .logpage h2 + .tools { margin-top: 12px; }
 .demo { position: sticky; top: 0; z-index: 9; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px max(16px, calc(50vw - 560px)) 14px; background: repeating-linear-gradient(135deg, #11282f 0 10px, #ffcf70 10px 20px) bottom / 100% 6px no-repeat, #ffcf70; color: #11282f; }
 .demo strong { font-weight: 700; } .demo select { padding: 4px 8px; background: #fff; color: #11282f; border-color: #11282f; } .demo label { margin-left: auto; font-size: .875rem; }

@@ -6,6 +6,7 @@ const SCENES = [
   ['ok', 'ปกติ'], ['board', 'บอร์ดออฟไลน์'], ['head', 'หัววัดไม่ตอบ'], ['sensors', 'เซนเซอร์หาย 2 ตัว'],
   ['glitch', 'อ่านพลาดรอบล่าสุด'], ['nostatus', 'ไม่ได้สถานะเซนเซอร์'], ['searching', 'หัววัดกำลังหาเซนเซอร์'],
   ['reset', 'หัววัดเพิ่งรีสตาร์ท'], ['backfill', 'เน็ตหลุดแล้วส่งย้อนหลัง'], ['wait', 'บอร์ดเพิ่งกลับมา'], ['empty', 'รอข้อมูลรอบแรก'], ['never', 'บอร์ดยังไม่เคยติดต่อ'],
+  ['ask', 'บอร์ดแรกรออนุมัติ'], ['swap', 'เปลี่ยนบอร์ด รออนุมัติ'],
 ];
 const KEYS = ['temp', 'rh', 'kpa', 'noise', 'pm25', 'pm10', 'lux', 'wind', 'dir', 'rain', 'gas7', 'gas8', 'gas9'];
 const NONE = Object.fromEntries([...KEYS, 'sensors', 'headUp', 'bus', 'mode', 'headFw', 'ages'].map(k => [k, null]));
@@ -26,9 +27,9 @@ export function makeRows(scene, now) {           // 31 วัน แถวละ
     if (Math.abs(back - 122) < 0.01) { rain = 0; boot = at - 40; }                     // 5 วันก่อน หัววัดรีสตาร์ท ตัวนับฝนเริ่มใหม่
     if (scene === 'reset' && Math.abs(back - 0.75) < 0.01) { rain = 0; boot = at - 130; }
     if (back > 9 * 24 + 2 && back < 9 * 24 + 9) continue;                               // 9 วันก่อน ไฟดับ 7 ชั่วโมง
-    if (scene === 'board' && back < 5.2 || scene === 'wait' && back < 7.1 || scene === 'empty' || scene === 'never') continue;
+    if ((scene === 'board' || scene === 'swap') && back < 5.2 || scene === 'wait' && back < 7.1 || ['empty', 'never', 'ask'].includes(scene)) continue;
     const row = {
-      at, saved: at + 1 + (at / SLOT) % 2, fw: '1.3.0', ok: true, msg: 'OK', age: Math.floor(n(1, 11)), rssi: -58 - Math.floor(n(0, 9)),
+      at, saved: at + 1 + (at / SLOT) % 2, fw: '1.3.1', ok: true, msg: 'OK', age: Math.floor(n(1, 11)), rssi: -58 - Math.floor(n(0, 9)),
       temp: +(25.4 + 6.2 * Math.max(0, Math.sin((hour - 7.5) / 13 * Math.PI)) - (wet ? 1.8 : 0) + drift + n(-0.15, 0.15, 2)).toFixed(1),
       rh: +Math.min(99, 88 - 24 * sun + (wet ? 9 : 0) - drift * 4 + n(-1, 1, 1)).toFixed(1), kpa: null,
       noise: +(41 + 9 * sun + (wet ? 8 : 0) + n(-3, 4, 1) + (r() < 0.03 ? n(8, 22, 1) : 0)).toFixed(1),
@@ -135,11 +136,11 @@ export function makeDemo(name) {
     scenes: SCENES, scene,
     latest: async () => {
       const r = get(), now = Date.now() / 1000;
-      return latest(r, now, scene === 'never' ? null : scene === 'empty' || scene === 'wait' ? Math.floor(now) - 40 : r.at(-1).saved);
+      const d = latest(r, now, scene === 'never' || scene === 'ask' ? null : scene === 'empty' || scene === 'wait' ? Math.floor(now) - 40 : r.at(-1).saved);
+      return scene === 'ask' || scene === 'swap' ? { ...d, ask: ['Mobility-LoRa-00AA', Math.floor(now) - 25] } : d;
     },
     history: async (from, to, step, rain) => history(get(), from, to, step, rain),
     rows: async (from, to, limit) => get().filter(r => r.at >= from && r.at < to).reverse().slice(0, limit),
     csv: async (from, to, head) => csv(get(), from, to, head, 'ข้อมูลจำลอง: '),
-    signupOpen: async () => false,
   };
 }

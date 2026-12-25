@@ -1,7 +1,7 @@
 import { h, $, api, MEASURES, SENSORS, HEAD_MODE, RANGES, SLOT, STALE, compass, num, headMessage, clock, stamp, ago, judge, reading, demoName, chrome, gate, trouble, loggedIn } from './app.js';
 import { Chart } from './chart.js';
 
-let data = null, loadedAt = 0, failed = '', range = '24h', day = null, shownFor = '', signup = false;
+let data = null, loadedAt = 0, failed = '', range = '24h', day = null, shownFor = '';
 const now = () => data ? data.now + (performance.now() - loadedAt) / 1000 : Date.now() / 1000;
 const put = (el, ...kids) => { const t = h('div', {}, ...kids); if (t.innerHTML !== el.innerHTML) el.replaceChildren(...t.childNodes); };   // วาดใหม่เฉพาะเมื่อเปลี่ยน
 
@@ -13,6 +13,8 @@ const ICON = {
 };
 const icon = k => h('svg:svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, ICON[k].map(d => h('svg:path', { d })));
 const WORD = { on: 'ปกติ', off: 'ไม่ตอบ', unknown: 'ไม่ทราบ', wait: 'รอข้อมูล', none: 'ยังไม่เคยติดต่อ' };
+const boardWord = s => s.board === 'on' ? 'ออนไลน์' : s.board === 'off' ? 'ออฟไลน์' : data.ask ? 'รออนุมัติ' : WORD.none;
+const asking = t => `${data.ask[0]} ขอส่งข้อมูลเมื่อ ${stamp(data.ask[1], t)} (${ago(t - data.ask[1])}) ต้องให้ผู้ดูแลอนุมัติก่อน ข้อมูลจึงจะเข้า`;
 
 function chain(s) {
   const got = s.sensors.filter(x => x === 'on').length, known = s.sensors[0] !== 'unknown';
@@ -23,7 +25,7 @@ function chain(s) {
     link(!known ? 'unknown' : got ? 'on' : 'off', 'สาย'),
     node('', s.head, icon('head'), 'หัววัด', WORD[s.head]),
     link(s.head === 'on' ? 'on' : s.head === 'off' ? 'off' : 'unknown', 'LoRa'),
-    node('', s.board === 'none' ? 'unknown' : s.board, icon('board'), 'บอร์ด', s.board === 'off' ? 'ออฟไลน์' : s.board === 'on' ? 'ออนไลน์' : WORD.none),
+    node('', s.board === 'none' ? 'unknown' : s.board, icon('board'), 'บอร์ด', boardWord(s)),
     link(s.board === 'on' ? 'on' : s.board === 'off' ? 'off' : 'unknown', 'WiFi'),
     node('', failed ? 'off' : 'on', icon('web'), 'เว็บ', failed ? 'โหลดไม่ได้' : 'ปกติ'),
   ];
@@ -35,7 +37,8 @@ function verdict(s, t) {                         // [หัวข้อ, เว�
   const fresh = last && `วัดเมื่อ ${stamp(last.at, t)} (${ago(t - last.at)})`;
   const names = SENSORS.filter(x => s.lost.includes(x[0])).map(x => `ID ${x[0]} (${x[1]})`).join(', ');
   switch (s.kind) {
-    case 'empty': return ['ยังไม่มีข้อมูล', '', 'บอร์ดยังไม่เคยติดต่อเข้ามา กด CONNECT MODE ที่บอร์ดค้าง 3 วินาที แล้วใส่ค่าของ Supabase ในหน้าตั้งค่า'];
+    case 'empty': return data.ask ? ['บอร์ดรออนุมัติ', '', 'บอร์ด ' + asking(t)]
+      : ['ยังไม่มีข้อมูล', '', 'ยังไม่มีบอร์ดติดต่อเข้ามา บอร์ดที่ใช้เฟิร์มแวร์ 1.3.1 ขึ้นไปจะขออนุมัติเข้ามาเองเมื่อต่ออินเทอร์เน็ตได้'];
     case 'board': return ['บอร์ดออฟไลน์', old, `บอร์ดติดต่อมาครั้งสุดท้าย ${seen} ตรวจไฟเลี้ยงและ WiFi ของบอร์ด`];
     case 'wait': return [last ? 'บอร์ดกลับมาแล้ว รอข้อมูล' : 'บอร์ดเชื่อมต่อแล้ว รอข้อมูลรอบแรก', newest ? old : '', `บอร์ดติดต่อมาเมื่อ ${seen} จะส่งข้อมูลรอบถัดไปเวลา ${clock(Math.ceil(t / SLOT) * SLOT)} น.`];
     case 'head': return ['หัววัดไม่ตอบ', old, `บอร์ดออนไลน์อยู่ แต่${headMessage(last.msg)} ตรวจไฟเลี้ยงของหัววัด DTU ทั้งสองตัว และเสาอากาศ`];
@@ -89,7 +92,7 @@ function devices(s, t) {
   const l = data.last || {}, live = s.fresh, state = (k, w) => h('span', { class: 'state ' + k }, w);
   return [
     h('section', {}, h('h3', {}, 'บอร์ด ESP32'), h('dl', {},
-      row('สถานะ', state(s.board, s.board === 'on' ? 'ออนไลน์' : s.board === 'off' ? 'ออฟไลน์' : WORD.none)),
+      row('สถานะ', state(s.board, boardWord(s))),
       row('ติดต่อมาล่าสุด', s.seen ? `${stamp(s.seen, t)} (${ago(t - s.seen)})` : 'ยังไม่เคย'),
       row('เฟิร์มแวร์', l.fw), row('สัญญาณ WiFi', l.at ? wifi(l.rssi) : null))),
     h('section', {}, h('h3', {}, 'หัววัด (Modbus ID 20)'), h('dl', {},
@@ -155,7 +158,7 @@ function paint() {
   $('station').className = 'station ' + ({ ok: 'good', sensors: 'warn', nostatus: 'warn', wait: 'warn' }[s.kind] || 'bad');
   put($('verdict'), h('h2', {}, title), when ? h('p', { class: 'when' }, when) : null, hint ? h('p', {}, hint) : null,
     failed ? h('p', { class: 'fail' }, `เว็บโหลดข้อมูลใหม่ไม่ได้ ข้อมูลที่เห็นโหลดเมื่อ ${stamp(data.now, t)} ${failed}`) : null,
-    signup ? h('p', { class: 'fail' }, 'ผู้ดูแล: Supabase ยังเปิดให้คนนอกสมัครบัญชีเองได้ ปิดที่ Authentication > Sign In / Providers > Allow new users to sign up') : null);
+    data.ask && s.kind !== 'empty' ? h('p', { class: 'fail' }, 'บอร์ดใหม่ ' + asking(t)) : null);
   put($('chain'), chain(s));
   put($('values'), cell('temp', s, t), cell('rh', s, t), cell('pm25', s, t), cell('pm10', s, t), wind(s, t), rain(s, t), cell('noise', s, t), cell('lux', s, t), cell('kpa', s, t), gas(s, t));
   put($('devices'), devices(s, t));
@@ -178,7 +181,6 @@ if (gate()) {
   $('ranges').append(...Object.entries(RANGES).map(([k, r]) => h('label', {}, h('input', { type: 'radio', name: 'range', value: k, checked: k === range, onchange: () => { range = k; if (data) past(); } }), h('span', {}, r.name))));
   paint();
   refresh();
-  api.signupOpen().then(open => { signup = open; paint(); }).catch(() => {});
   let last = Date.now();
   const again = () => { last = Date.now(); refresh(); };
   setInterval(() => { if (document.hidden) return; if (Date.now() - last > 60000) again(); else paint(); }, 10000);

@@ -132,7 +132,8 @@ async function request(path, options = {}, bearer) {
   if (!r.ok) throw new ApiError(r.status, (body && (body.msg || body.message || body.error_description)) || 'HTTP ' + r.status);
   return body;
 }
-const keep = (s, email) => save({ access: s.access_token, refresh: s.refresh_token, until: Date.now() / 1000 + s.expires_in, email });
+const keep = (s, email) => save({ access: s.access_token, refresh: s.refresh_token, until: Date.now() / 1000 + s.expires_in, email,
+  viewer: !!(s.user && s.user.app_metadata && s.user.app_metadata.viewer) });          // ฐานข้อมูลตรวจสิทธิ์เองอีกชั้น ตรงนี้ใช้เลือกข้อความเท่านั้น
 
 export async function login(email, password) {
   const s = await request('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password }) });
@@ -171,7 +172,6 @@ const live = {
   rows: async (from, to, limit) => (await call(`/rest/v1/readings?select=*&at=gte.${iso(from)}&at=lt.${iso(to)}&order=at.desc&limit=${limit}`))
     .map(r => ({ ...r, at: epoch(r.at), saved: epoch(r.saved) })),
   csv: (from, to, head) => rpc('log_csv', { p_from: iso(from), p_to: iso(to), p_head: head }),
-  signupOpen: async () => (await request('/auth/v1/settings')).disable_signup === false,
 };
 export const api = demoName != null ? (await import('./demo.js')).makeDemo(demoName) : live;
 
@@ -197,9 +197,40 @@ export function chrome(page) {
   }
 }
 
+// ลิงก์เชิญ (#invite=...): คนดูตั้งรหัสผ่านเอง ผ่าน Edge Function ชื่อ join
+const invite = demoName == null && new URLSearchParams(location.hash.slice(1)).get('invite');
+addEventListener('hashchange', () => { if (location.hash.startsWith('#invite=')) location.reload(); });      // เปิดลิงก์เชิญทับหน้าที่เปิดอยู่
+const join = body => request('/functions/v1/join', { method: 'POST', body: JSON.stringify({ token: invite, ...body }) });
+const leaveInvite = () => { history.replaceState(null, '', location.pathname); location.reload(); };
+async function openInvite() {
+  const dead = 'ลิงก์นี้ใช้ไปแล้วหรือเกิน 7 วัน ถ้าตั้งรหัสผ่านไว้แล้วให้เข้าสู่ระบบ ถ้ายังไม่ได้ตั้งหรือลืมรหัส ให้ผู้ดูแลส่งลิงก์ใหม่';
+  const say = (title, text) => $('gate').replaceChildren(h('h2', {}, title), h('p', {}, text),
+    h('p', {}, h('a', { href: location.pathname, onclick: e => { e.preventDefault(); leaveInvite(); } }, 'ไปหน้าเข้าสู่ระบบ')));
+  $('gate').replaceChildren(h('h2', {}, 'กำลังเปิดลิงก์เชิญ'));
+  let who;
+  try { who = await join(); }
+  catch (e) { return e.status === 410 ? say('ลิงก์เชิญใช้ไม่ได้แล้ว', dead) : say('เปิดลิงก์เชิญไม่ได้', trouble(e)); }
+  const email = h('input', { type: 'email', id: 'email', autocomplete: 'username', value: who.email, readonly: true });
+  const password = h('input', { type: 'password', id: 'password', autocomplete: 'new-password', required: true, minlength: 8 });
+  const show = h('input', { type: 'checkbox', onchange: () => { password.type = show.checked ? 'text' : 'password'; } });
+  const error = h('p', { class: 'error', role: 'alert' }), button = h('button', { class: 'main' }, 'ตั้งรหัสผ่านและดูข้อมูล');
+  $('gate').replaceChildren(h('h2', {}, 'ตั้งรหัสผ่านเพื่อดูข้อมูล'),
+    h('form', { onsubmit: async e => {
+      e.preventDefault();
+      button.disabled = true;
+      error.textContent = '';
+      try { await join({ password: password.value }); await login(who.email, password.value); leaveInvite(); }
+      catch (x) {
+        button.disabled = false;
+        error.textContent = x.status === 410 ? dead : x.status === 422 ? 'รหัสผ่านต้องยาว 8 ตัวขึ้นไป ถ้ายาวมากให้สั้นลง' : trouble(x);
+      }
+    } }, h('label', { for: 'email' }, 'อีเมล'), email, h('label', { for: 'password' }, 'รหัสผ่านใหม่ (8 ตัวขึ้นไป)'), password,
+    h('label', { class: 'check' }, show, 'แสดงรหัสผ่าน'), error, button));
+}
+
 // ยังไม่ล็อกอิน: แสดงหน้าล็อกอินแทนเนื้อหา คืน true ถ้าดูข้อมูลได้แล้ว
 export function gate(message) {
-  const open = demoName != null || (configured && loggedIn());
+  const open = demoName != null || (configured && !invite && loggedIn() && session.viewer);
   $('main').hidden = !open;
   $('gate').hidden = open;
   if (open) return true;
@@ -207,6 +238,11 @@ export function gate(message) {
   if (!configured) {
     $('gate').replaceChildren(h('h2', {}, 'เว็บยังไม่ได้ต่อกับฐานข้อมูล'),
       h('p', {}, 'ใส่ Supabase URL และ publishable key ในไฟล์ config.js ก่อน หน้านี้จึงจะเปิดให้ล็อกอิน'), h('p', {}, demo));
+    return false;
+  }
+  if (invite) { openInvite(); return false; }
+  if (loggedIn()) {
+    $('gate').replaceChildren(h('h2', {}, 'บัญชีนี้ยังดูข้อมูลไม่ได้'), h('p', {}, `${who()} ยังไม่ได้รับเชิญ ให้ผู้ดูแลส่งลิงก์เชิญให้ก่อน`), h('p', {}, demo));
     return false;
   }
   const error = h('p', { class: 'error', role: 'alert' }, message || '');
@@ -221,12 +257,11 @@ export function gate(message) {
       try { await login(email.value.trim(), password.value); location.reload(); }
       catch (x) {
         button.disabled = false;
-        error.textContent = /not confirmed/i.test(x.message) ? 'บัญชีนี้ยังไม่ได้ยืนยันอีเมล ให้ผู้ดูแลลบแล้วสร้างใหม่โดยติ๊ก Auto Confirm User'
-          : x.status === 400 ? 'อีเมลหรือรหัสผ่านไม่ถูกต้อง'
+        error.textContent = x.status === 400 ? 'อีเมลหรือรหัสผ่านไม่ถูกต้อง'
           : x.status === 429 ? 'ลองบ่อยเกินไป รอสักครู่แล้วลองใหม่' : trouble(x);
       }
     } }, h('label', { for: 'email' }, 'อีเมล'), email, h('label', { for: 'password' }, 'รหัสผ่าน'), password, error, button),
-    h('p', {}, 'ยังไม่มีบัญชี ให้ติดต่อผู้ดูแลระบบ'), h('p', {}, demo));
+    h('p', {}, 'ยังไม่มีบัญชีหรือลืมรหัสผ่าน ให้ผู้ดูแลส่งลิงก์เชิญให้'), h('p', {}, demo));
   return false;
 }
 export const trouble = e => e.status === 0
