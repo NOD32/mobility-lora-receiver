@@ -19,7 +19,7 @@ function ticks(lo, hi, count) {                  // ขีดแกนตั้�
 const short = v => Math.abs(v) >= 10000 ? num(v / 1000) + 'K' : num(v, Number.isInteger(v) ? 0 : 1);
 const when = (t, step) => step >= DAY ? dayMonth(t) : `${dayMonth(t)} ${clock(t)}`;
 
-/* spec: { title, unit, tag, d (ทศนิยม), kind: line | dots | bars, zero (แกนเริ่มที่ 0), least (แกนสูงอย่างน้อย), known (ใช้ตัดสินว่าข้อมูลขาด),
+/* spec: { title, unit, tag, d (ทศนิยม), kind: line | dots | bars, zero (แกนเริ่มที่ 0), least (แกนสูงอย่างน้อย), cap (ค่าสูงสุดที่เป็นไปได้), known (ใช้ตัดสินว่าข้อมูลขาด),
    series: [{ name, color, avg, lo, hi }], t0, step, until (เวลาที่ควรมีข้อมูลถึง), note, sim (ข้อมูลจำลอง) } */
 export class Chart {
   constructor() {
@@ -80,7 +80,14 @@ export class Chart {
     }
     let scale;
     if (s.kind === 'dots') scale = [0, 90, 180, 270, 360];
-    else scale = ticks(s.zero ? 0 : seen.length ? Math.min(...seen) : 0, seen.length ? Math.max(...seen, s.zero ? s.least || 1 : -1e9) : 1, 3);
+    else {
+      const top = seen.length ? Math.max(...seen) : 1, few = s.least || 1;
+      let a = s.zero || !seen.length ? 0 : Math.min(...seen), b = s.zero && seen.length ? Math.max(top, few) : top;
+      if (seen.length && !s.zero && b - a < few) {      // ค่าแทบไม่เปลี่ยน: ไม่ขยายแกนจนดูเหมือนแกว่งแรง
+        b = Math.max(top, Math.min((a + b + few) / 2, s.cap ?? Infinity)); a = b - few;
+      }
+      scale = ticks(a, b, 3);
+    }
     const lo = scale[0], hi = scale.at(-1), Y = this.Y = v => T + hh * (1 - (v - lo) / (hi - lo));
     for (const v of scale) {
       g(h('svg:line', { class: v === lo ? 'base' : 'grid', x1: L, x2: L + W, y1: Y(v), y2: Y(v) }));
