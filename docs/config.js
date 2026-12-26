@@ -1,4 +1,0 @@
-// ค่าสองค่านี้เปิดเผยได้ เพราะ publishable key อ่านอะไรไม่ได้ถ้าไม่ใช่บัญชีที่ได้รับเชิญ
-// ห้ามใส่ secret key (sb_secret_...) ในไฟล์นี้ เพราะใครก็เปิดดูได้
-export const SUPABASE_URL = 'https://pdhbqxnwdagnsuqoafsx.supabase.co';
-export const SUPABASE_KEY = 'sb_publishable_ktA5YZ4033WL-HSC9e6pxw_ideRxLiK';
